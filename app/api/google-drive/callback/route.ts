@@ -8,6 +8,51 @@ export const runtime = "nodejs";
 const GOOGLE_OAUTH_STATE_COOKIE =
   "mahalaxmi_google_oauth_state";
 
+const SECURE_HTML_HEADERS = {
+  "Content-Type":
+    "text/html; charset=utf-8",
+  "X-Content-Type-Options":
+    "nosniff",
+  "X-Frame-Options":
+    "DENY",
+  "Referrer-Policy":
+    "no-referrer",
+  "X-Robots-Tag":
+    "noindex, nofollow, noarchive",
+  "Content-Security-Policy":
+    "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+  "Cross-Origin-Opener-Policy":
+    "same-origin",
+  "Cache-Control":
+    "private, no-store, no-cache, max-age=0, must-revalidate, proxy-revalidate",
+  "Surrogate-Control":
+    "no-store",
+  Pragma: "no-cache",
+  Expires: "0",
+};
+
+function escapeHtml(value: string) {
+  return value.replace(
+    /[&<>"']/g,
+    (character) => {
+      switch (character) {
+        case "&":
+          return "&amp;";
+        case "<":
+          return "&lt;";
+        case ">":
+          return "&gt;";
+        case '"':
+          return "&quot;";
+        case "'":
+          return "&#39;";
+        default:
+          return character;
+      }
+    }
+  );
+}
+
 function htmlResponse(
   title: string,
   heading: string,
@@ -55,20 +100,95 @@ function htmlResponse(
 </html>`,
     {
       status,
-      headers: {
-        "Content-Type":
-          "text/html; charset=utf-8",
-        "X-Content-Type-Options":
-          "nosniff",
-        "X-Frame-Options":
-          "DENY",
-        "Referrer-Policy":
-          "no-referrer",
-        "Cache-Control":
-          "no-store, no-cache, must-revalidate, proxy-revalidate",
-        Pragma: "no-cache",
-        Expires: "0",
-      },
+      headers: SECURE_HTML_HEADERS,
+    }
+  );
+}
+
+function refreshTokenResponse(
+  refreshToken: string
+) {
+  const safeRefreshToken =
+    escapeHtml(refreshToken);
+
+  return new NextResponse(
+    `<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="robots"
+      content="noindex,nofollow,noarchive"
+    />
+    <meta
+      name="referrer"
+      content="no-referrer"
+    />
+    <title>Google Drive Authorization</title>
+  </head>
+
+  <body
+    style="
+      font-family: Arial, sans-serif;
+      background: #111;
+      color: white;
+      padding: 40px;
+    "
+  >
+    <div
+      style="
+        max-width: 800px;
+        margin: 0 auto;
+        padding: 30px;
+        border: 1px solid #333;
+        border-radius: 12px;
+        background: #181818;
+      "
+    >
+      <h1>Google Drive Authorization Successful</h1>
+      <p>
+        Copy the refresh token below into the Vercel environment variable
+        <code>GOOGLE_DRIVE_REFRESH_TOKEN</code>. This token is shown only
+        in this response and will not be displayed again.
+      </p>
+      <label
+        for="google-drive-refresh-token"
+        style="display: block; margin-top: 24px; font-weight: 700;"
+      >
+        Google Drive refresh token
+      </label>
+      <textarea
+        id="google-drive-refresh-token"
+        readonly
+        spellcheck="false"
+        autocapitalize="off"
+        autocomplete="off"
+        wrap="off"
+        aria-label="Google Drive refresh token"
+        style="
+          box-sizing: border-box;
+          width: 100%;
+          min-height: 112px;
+          margin-top: 8px;
+          padding: 12px;
+          border: 1px solid #666;
+          border-radius: 8px;
+          background: #0c0c0c;
+          color: #fff;
+          font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+          font-size: 14px;
+          line-height: 1.5;
+        "
+      >${safeRefreshToken}</textarea>
+      <p style="margin-top: 20px; color: #d6d6d6;">
+        After saving it in Vercel, close this page. Do not share this token.
+      </p>
+    </div>
+  </body>
+</html>`,
+    {
+      status: 200,
+      headers: SECURE_HTML_HEADERS,
     }
   );
 }
@@ -138,15 +258,9 @@ export async function GET(
       );
     }
 
-    /*
-     * Never display OAuth parameters,
-     * authorization codes, access tokens,
-     * refresh tokens, or credentials.
-     */
     if (oauthError) {
       console.error(
-        "Google Drive OAuth provider error:",
-        oauthError
+        "Google Drive OAuth provider returned an error."
       );
 
       return htmlResponse(
@@ -201,10 +315,9 @@ export async function GET(
       );
 
     /*
-     * Exchange the authorization code on the server.
-     *
-     * Returned credentials remain server-side and
-     * are never included in the browser response.
+     * Exchange the authorization code on the server. Access tokens and
+     * client credentials remain server-side; the refresh token is presented
+     * once below to the authenticated administrator for manual deployment.
      */
     const { tokens } =
       await oauth2Client.getToken(code);
@@ -219,11 +332,8 @@ export async function GET(
     }
 
     const response =
-      htmlResponse(
-        "Google Drive Authorization",
-        "Google Drive Authorization Successful",
-        "Google Drive authorization completed successfully. You may close this window.",
-        200
+      refreshTokenResponse(
+        tokens.refresh_token
       );
 
     /*
@@ -244,10 +354,9 @@ export async function GET(
     });
 
     return response;
-  } catch (error) {
+  } catch {
     console.error(
-      "Google Drive OAuth callback error:",
-      error
+      "Google Drive OAuth callback failed."
     );
 
     return htmlResponse(
