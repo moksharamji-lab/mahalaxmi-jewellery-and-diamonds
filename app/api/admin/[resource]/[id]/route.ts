@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 
+import { revalidatePath } from "next/cache";
+
 import { Readable } from "stream";
 
 import { Query } from "node-appwrite";
@@ -1327,6 +1329,10 @@ export async function PATCH(
         data,
       });
 
+    if (collection === "Products") {
+      revalidatePath("/categories");
+    }
+
     return NextResponse.json(
       record
     );
@@ -1467,6 +1473,10 @@ export async function DELETE(
 
       rowId: id,
     });
+
+    if (collection === "Products") {
+      revalidatePath("/categories");
+    }
 
     return new NextResponse(
       null,

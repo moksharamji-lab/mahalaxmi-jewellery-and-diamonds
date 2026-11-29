@@ -12,6 +12,10 @@ import { getProducts } from "@/services/product.service";
 type Product = Awaited<ReturnType<typeof getProducts>>[number];
 type Collection = "Gold" | "Diamond";
 
+// Category content is managed in Appwrite and must reflect product mutations
+// without requiring a new deployment.
+export const dynamic = "force-dynamic";
+
 export default async function CategoriesPage() {
   let categories: Category[] = [];
   let goldProducts: Product[] = [];

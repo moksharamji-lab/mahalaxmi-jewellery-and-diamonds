@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 
+import { revalidatePath } from "next/cache";
+
 
 
 import { Readable } from "stream";
@@ -2386,6 +2388,10 @@ case "Gallery": {
           data,
 
         });
+
+      if (resource === "Products") {
+        revalidatePath("/categories");
+      }
 
 
 
