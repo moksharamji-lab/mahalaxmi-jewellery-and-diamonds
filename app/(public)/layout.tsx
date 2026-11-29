@@ -1,4 +1,5 @@
 
+import Link from "next/link";
 import type { ReactNode } from "react";
 
 import PublicNavbar from "@/components/public/PublicNavbar";
@@ -199,6 +200,29 @@ export default function PublicLayout({
     AdSpark Technologies
   </a>
 </p>
+
+            <nav
+              aria-label="Legal information"
+              className="mt-4 flex items-center justify-center gap-4 text-[11px] font-medium tracking-[0.04em] text-[#a99e8e]"
+            >
+              <Link
+                href="/privacy-policy"
+                className="transition-colors hover:text-[#d6b878]"
+              >
+                Privacy Policy
+              </Link>
+
+              <span aria-hidden="true" className="text-[#66583f]">
+                /
+              </span>
+
+              <Link
+                href="/terms"
+                className="transition-colors hover:text-[#d6b878]"
+              >
+                Terms of Service
+              </Link>
+            </nav>
           </div>
 
         </div>
