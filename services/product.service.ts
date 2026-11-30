@@ -23,6 +23,8 @@ export type ProductPage = {
   totalPages: number;
 };
 
+const PRODUCT_QUERY_PAGE_SIZE = 100;
+
 /* =========================================================
    APPWRITE RECORD TYPE
 ========================================================= */
@@ -624,26 +626,48 @@ export async function getProducts(
       getCategoryInfo(),
     ]);
 
-    const result =
-      await tablesDB.listRows({
-        databaseId:
-          APPWRITE_DATABASE_ID,
+    const productQueries =
+      buildProductQueries(
+        filters,
+        collectionId
+      );
+    const rows: unknown[] = [];
+    let offset = 0;
+    let total = 0;
+    let hasMore = true;
 
-        tableId:
-          "products",
+    while (hasMore) {
+      const result =
+        await tablesDB.listRows({
+          databaseId:
+            APPWRITE_DATABASE_ID,
 
-        queries:
-          buildProductQueries(
-            filters,
-            collectionId
-          ),
-      });
+          tableId:
+            "products",
+
+          queries: [
+            ...productQueries,
+            Query.limit(
+              PRODUCT_QUERY_PAGE_SIZE
+            ),
+            Query.offset(offset),
+          ],
+        });
+
+      const pageSize = result.rows.length;
+      rows.push(...result.rows);
+      offset += pageSize;
+      total = result.total;
+      hasMore =
+        pageSize > 0 &&
+        offset < total;
+    }
 
     let products =
-      result.rows.map(
+      rows.map(
         (row) =>
           mapProduct(
-            row as unknown as AppwriteRecord,
+            row as AppwriteRecord,
             collections,
             categories
           )
